@@ -127,6 +127,17 @@ class LovelaceAIApi:
                     if response.status != 200:
                         error_text = await response.text()
                         _LOGGER.error("API error %s: %s", response.status, error_text)
+                        # Parse error message from Anthropic for user-friendly display
+                        try:
+                            import json as _json
+                            err_data = _json.loads(error_text)
+                            err_msg = err_data.get("error", {}).get("message", "")
+                            if "credit" in err_msg.lower() or "balance" in err_msg.lower():
+                                return {"error": "⚠️ Crediti Anthropic esauriti. Ricarica il tuo account su console.anthropic.com/settings/billing"}
+                            elif err_msg:
+                                return {"error": f"Errore Anthropic: {err_msg}"}
+                        except Exception:
+                            pass
                         return {"error": f"Errore API ({response.status}): verifica l'API key Anthropic"}
 
                     data = await response.json()
