@@ -1,0 +1,14 @@
+{
+  "domain": "lovelace_ai",
+  "name": "Lovelace AI Generator",
+  "version": "1.0.1",
+  "documentation": "https://github.com/tuousername/lovelace-ai",
+  "issue_tracker": "https://github.com/tuousername/lovelace-ai/issues",
+  "codeowners": ["@tuousername"],
+  "requirements": [],
+  "dependencies": [],
+  "after_dependencies": ["lovelace"],
+  "iot_class": "cloud_polling",
+  "config_flow": true,
+  "hacs": "1.0.0"
+}

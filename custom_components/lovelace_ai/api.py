@@ -1,0 +1,160 @@
+"""API handler for Lovelace AI Generator."""
+from __future__ import annotations
+
+import json
+import re
+import logging
+import aiohttp
+from homeassistant.core import HomeAssistant, ServiceCall
+
+from .const import ANTHROPIC_API_URL, MAX_TOKENS
+
+_LOGGER = logging.getLogger(__name__)
+
+SYSTEM_PROMPT = """Sei un esperto di Home Assistant con conoscenza approfondita di Lovelace UI.
+Il tuo compito è generare configurazioni YAML valide per dashboard Lovelace.
+
+REGOLA FONDAMENTALE: Rispondi SOLO con JSON puro, senza testo prima o dopo, senza backtick, senza markdown.
+
+Formato richiesto (ESATTAMENTE così, tutto su una riga o multiriga ma solo JSON):
+{"yaml": "...", "explanation": "...", "dashboard_title": "..."}
+
+Nel campo yaml i newline devono essere \\n (escaped).
+Usa solo entity_id presenti nel contesto.
+Card standard disponibili: entities, entity, button, glance, gauge, history-graph, light, sensor, tile, thermostat, weather-forecast, vertical-stack, horizontal-stack, grid, markdown.
+
+ESEMPIO RISPOSTA:
+{"yaml": "title: Casa\\nviews:\\n  - title: Home\\n    cards:\\n      - type: entities\\n        title: Luci\\n        entities:\\n          - light.soggiorno", "explanation": "Vista principale con le luci.", "dashboard_title": "Casa"}
+"""
+
+
+class LovelaceAIApi:
+    """Handle AI API calls for Lovelace generation."""
+
+    def __init__(self, hass: HomeAssistant, api_key: str, model: str):
+        self.hass = hass
+        self.api_key = api_key
+        self.model = model
+        self._conversation_history = []
+
+    def _get_entities_context(self) -> str:
+        entities = self.hass.states.async_all()
+        lines = []
+        for state in entities:
+            name = state.attributes.get("friendly_name", state.entity_id)
+            lines.append(f"- {state.entity_id} ({name}): {state.state}")
+        return "\n".join(lines[:200])
+
+    def _get_areas_context(self) -> str:
+        try:
+            area_registry = self.hass.helpers.area_registry.async_get(self.hass)
+            return "\n".join(f"- {a.name}" for a in area_registry.async_list_areas())
+        except Exception:
+            return "Nessuna area configurata"
+
+    def _extract_json(self, text: str) -> dict:
+        """Robustly extract JSON from model output regardless of formatting."""
+        text = text.strip()
+
+        # 1. Direct parse
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            pass
+
+        # 2. Strip ```json ... ``` or ``` ... ```
+        fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", text)
+        if fence:
+            try:
+                return json.loads(fence.group(1).strip())
+            except json.JSONDecodeError:
+                pass
+
+        # 3. Find outermost { ... } block
+        start = text.find("{")
+        if start != -1:
+            # Find matching closing brace
+            depth = 0
+            for i, ch in enumerate(text[start:], start):
+                if ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        try:
+                            return json.loads(text[start:i+1])
+                        except json.JSONDecodeError:
+                            break
+
+        # 4. Fallback: return raw as yaml field
+        _LOGGER.warning("Could not parse JSON from response, using raw text")
+        return {
+            "yaml": text,
+            "explanation": "Risposta grezza. Modifica il YAML nell'editor se necessario.",
+            "dashboard_title": "Dashboard AI"
+        }
+
+    async def generate_dashboard(self, user_message: str, reset_context: bool = False) -> dict:
+        """Call Claude API to generate Lovelace YAML."""
+        if reset_context:
+            self._conversation_history = []
+
+        context_message = (
+            f"ENTITY DISPONIBILI:\n{self._get_entities_context()}\n\n"
+            f"AREE:\n{self._get_areas_context()}\n\n"
+            f"RICHIESTA: {user_message}"
+        )
+
+        self._conversation_history.append({"role": "user", "content": context_message})
+
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.post(
+                    ANTHROPIC_API_URL,
+                    headers={
+                        "x-api-key": self.api_key,
+                        "anthropic-version": "2023-06-01",
+                        "content-type": "application/json",
+                    },
+                    json={
+                        "model": self.model,
+                        "max_tokens": MAX_TOKENS,
+                        "system": SYSTEM_PROMPT,
+                        "messages": self._conversation_history,
+                    },
+                    timeout=aiohttp.ClientTimeout(total=60),
+                ) as response:
+                    if response.status != 200:
+                        error_text = await response.text()
+                        _LOGGER.error("API error %s: %s", response.status, error_text)
+                        return {"error": f"Errore API ({response.status}): verifica l'API key Anthropic"}
+
+                    data = await response.json()
+                    assistant_message = data["content"][0]["text"]
+                    _LOGGER.debug("Raw response (first 300 chars): %s", assistant_message[:300])
+
+                    self._conversation_history.append({
+                        "role": "assistant",
+                        "content": assistant_message
+                    })
+
+                    return self._extract_json(assistant_message)
+
+        except aiohttp.ClientError as err:
+            _LOGGER.error("Network error: %s", err)
+            return {"error": f"Errore di rete: {err}"}
+        except Exception as err:
+            _LOGGER.error("Unexpected error: %s", err)
+            return {"error": f"Errore: {err}"}
+
+    async def handle_generate_dashboard(self, call: ServiceCall) -> None:
+        prompt = call.data.get("prompt", "")
+        await self.generate_dashboard(prompt)
+
+    async def handle_apply_dashboard(self, call: ServiceCall) -> None:
+        yaml_content = call.data.get("yaml", "")
+        import yaml as yaml_lib
+        try:
+            yaml_lib.safe_load(yaml_content)
+        except Exception as err:
+            _LOGGER.error("Invalid YAML: %s", err)
