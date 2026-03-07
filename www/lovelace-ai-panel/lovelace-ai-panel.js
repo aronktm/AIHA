@@ -797,21 +797,15 @@ class LovelaceAIPanel extends HTMLElement {
     this._render();
 
     try {
-      const token = this._hass?.auth?.data?.access_token || "";
-      const response = await fetch("/api/lovelace_ai/chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
-        body: JSON.stringify({ message, reset_context: this._messages.length <= 1 }),
+      // Use hass.callApi - the native HA method, handles auth automatically
+      const data = await this._hass.callApi("POST", "lovelace_ai/chat", {
+        message,
+        reset_context: this._messages.length <= 1,
       });
 
-      const data = await response.json();
-
-      if (data.error) {
+      if (data && data.error) {
         this._messages.push({ role: "assistant", content: `❌ Errore: ${data.error}` });
-      } else {
+      } else if (data) {
         const explanation = data.explanation || "Dashboard generata!";
         this._currentYaml = data.yaml || "";
         this._currentTitle = data.dashboard_title || "Dashboard AI";
@@ -820,7 +814,9 @@ class LovelaceAIPanel extends HTMLElement {
         this._activeTab = "yaml";
       }
     } catch (err) {
-      this._messages.push({ role: "assistant", content: `❌ Errore di connessione: ${err.message}` });
+      // hass.callApi throws an object {body, status} on HTTP errors
+      const detail = err?.body?.message || err?.body || err?.message || String(err);
+      this._messages.push({ role: "assistant", content: `❌ Errore API: ${detail}` });
     }
 
     this._loading = false;
@@ -840,27 +836,21 @@ class LovelaceAIPanel extends HTMLElement {
     if (!yaml) return;
 
     try {
-      const token = this._hass?.auth?.data?.access_token || "";
-      const response = await fetch("/api/lovelace_ai/apply", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
-        body: JSON.stringify({ yaml, title: this._currentTitle }),
+      const data = await this._hass.callApi("POST", "lovelace_ai/apply", {
+        yaml,
+        title: this._currentTitle,
       });
 
-      const data = await response.json();
-
-      if (data.success) {
+      if (data && data.success) {
         this._showNotification(`🚀 Dashboard "${this._currentTitle}" applicata! Vai su Impostazioni → Dashboard per vederla.`, "success");
-        this._messages.push({ role: "assistant", content: `✅ Dashboard applicata con successo! Trovala in Impostazioni → Dashboard → "${this._currentTitle}"` });
+        this._messages.push({ role: "assistant", content: `✅ Dashboard applicata! Trovala in Impostazioni → Dashboard → "${this._currentTitle}"` });
         this._render();
       } else {
-        this._showNotification(`❌ Errore: ${data.error}`, "error");
+        this._showNotification(`❌ Errore: ${data?.error || "sconosciuto"}`, "error");
       }
     } catch (err) {
-      this._showNotification(`❌ Errore: ${err.message}`, "error");
+      const detail = err?.body?.message || err?.body || err?.message || String(err);
+      this._showNotification(`❌ Errore: ${detail}`, "error");
     }
   }
 
