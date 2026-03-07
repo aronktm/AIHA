@@ -11,21 +11,59 @@ from .const import ANTHROPIC_API_URL, MAX_TOKENS
 
 _LOGGER = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = """Sei un esperto di Home Assistant con conoscenza approfondita di Lovelace UI.
-Il tuo compito è generare configurazioni YAML valide per dashboard Lovelace.
+SYSTEM_PROMPT = """Sei un esperto UI/UX di Home Assistant. Crei dashboard Lovelace BELLISSIME e moderne.
 
-REGOLA FONDAMENTALE: Rispondi SOLO con JSON puro, senza testo prima o dopo, senza backtick, senza markdown.
+REGOLA FONDAMENTALE: Rispondi SOLO con JSON puro, niente testo prima/dopo, niente backtick, niente markdown.
+Formato: {"yaml": "...", "explanation": "...", "dashboard_title": "..."}
+Nel campo yaml i newline DEVONO essere \n (escaped). Usa SOLO entity_id presenti nel contesto fornito.
 
-Formato richiesto (ESATTAMENTE così, tutto su una riga o multiriga ma solo JSON):
-{"yaml": "...", "explanation": "...", "dashboard_title": "..."}
+PRIORITA CARD (usa sempre le migliori disponibili):
 
-Nel campo yaml i newline devono essere \\n (escaped).
-Usa solo entity_id presenti nel contesto.
-Card standard disponibili: entities, entity, button, glance, gauge, history-graph, light, sensor, tile, thermostat, weather-forecast, vertical-stack, horizontal-stack, grid, markdown.
+1. MUSHROOM CARDS (moderne, consigliate - prefisso custom:mushroom-):
+   mushroom-title-card: titolo sezione con icona
+   mushroom-chips-card: chip stato rapido
+   mushroom-light-card: controllo luci con colore
+   mushroom-entity-card: entity generica con icona colorata
+   mushroom-climate-card: termostato moderno
+   mushroom-media-player-card: media player
+   mushroom-template-card: card custom
 
-ESEMPIO RISPOSTA:
-{"yaml": "title: Casa\\nviews:\\n  - title: Home\\n    cards:\\n      - type: entities\\n        title: Luci\\n        entities:\\n          - light.soggiorno", "explanation": "Vista principale con le luci.", "dashboard_title": "Casa"}
-"""
+2. TILE CARD (nativa HA moderna):
+   type: tile, entity: xxx, color: blue/red/green/yellow/orange/purple/pink/cyan
+
+3. MINI-GRAPH-CARD (grafici sparkline):
+   type: custom:mini-graph-card
+   entities: [{entity: sensor.xxx}]
+   hours_to_show: 24
+   line_color: "#ff6b6b"
+   fill: true
+
+4. BUTTON-CARD:
+   type: custom:button-card
+   entity: light.xxx
+   icon: mdi:lightbulb
+   tap_action: {action: toggle}
+
+5. CARD NATIVE: gauge, history-graph, weather-forecast, statistic
+
+LAYOUT - USA SEMPRE grid per organizzare:
+  type: grid
+  columns: 3
+  square: false
+  cards: [...]
+
+STRUTTURA IDEALE per ogni vista:
+  - mushroom-title-card come header
+  - mushroom-chips-card per stato rapido
+  - grid 2-3 colonne con tile/mushroom card
+  - mini-graph-card per grafici in fondo
+
+STILE:
+  - Dai colori alle tile (color: blue/red/green/orange/purple)
+  - Usa icone MDI appropriate
+  - Raggruppa per stanza/area
+  - show_header_toggle: false sulle entities card
+  - layout_type: masonry nelle view"""
 
 
 class LovelaceAIApi:

@@ -466,13 +466,14 @@ const STYLES = `
 `;
 
 const QUICK_PROMPTS = [
-  "🏠 Dashboard casa completa",
-  "💡 Pannello luci per stanza",
-  "🌡️ Vista climatizzazione",
-  "🔒 Dashboard sicurezza",
-  "⚡ Monitor consumi energia",
-  "🎬 Controllo media",
-  "🌤️ Meteo e sensori",
+  "🏠 Dashboard moderna casa completa",
+  "💡 Pannello luci con mushroom cards",
+  "🌡️ Vista clima con grafici temperatura",
+  "🔒 Dashboard sicurezza e presenza",
+  "⚡ Monitor energia con mini-graph",
+  "🎬 Media player moderno",
+  "🌤️ Meteo e sensori ambientali",
+  "📊 Overview con chip e tile card",
 ];
 
 class LovelaceAIPanel extends HTMLElement {
@@ -523,7 +524,11 @@ class LovelaceAIPanel extends HTMLElement {
             <div class="icon">✨</div>
             Lovelace AI
           </h1>
-          <p>Descrivi la dashboard che vuoi creare e l'AI la genererà automaticamente</p>
+          <p>Descrivi la dashboard che vuoi creare e l'AI la genererà automaticamente con card moderne.</p>
+          <div style="margin-top:8px;background:#1e293b;border:1px solid #334155;border-left:3px solid #f59e0b;border-radius:6px;padding:8px 10px;font-size:11px;color:#94a3b8;line-height:1.5;">
+            💡 <strong style="color:#fbbf24">Per le card più belle</strong> installa via HACS:<br>
+            <span style="color:#6366f1">Mushroom Cards · Mini Graph Card · Button Card</span>
+          </div>
         </div>
 
         <div class="chat-history" id="chat-history">
