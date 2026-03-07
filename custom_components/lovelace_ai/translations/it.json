@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Configura Lovelace AI Generator",
-        "description": "Inserisci la tua API key di Anthropic Claude. Puoi ottenerla su {api_key_url}",
+        "description": "Inserisci la tua API key di Anthropic Claude. Puoi ottenerla su https://console.anthropic.com/account/keys",
         "data": {
           "api_key": "API Key Anthropic",
           "model": "Modello Claude"
@@ -11,7 +11,7 @@
       }
     },
     "error": {
-      "invalid_api_key": "API Key non valida o connessione fallita"
+      "invalid_api_key": "API Key non valida o connessione fallita. Verifica su console.anthropic.com"
     },
     "abort": {
       "already_configured": "Lovelace AI è già configurato"

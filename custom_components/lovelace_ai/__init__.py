@@ -5,6 +5,7 @@ import logging
 from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.components.frontend import async_register_built_in_panel, async_remove_panel
 
 from .const import DOMAIN, PANEL_URL, PANEL_TITLE, PANEL_ICON
 from .api import LovelaceAIApi
@@ -31,8 +32,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.http.register_view(LovelaceAIEntitiesView(hass))
     hass.http.register_view(LovelaceAIApplyView(hass, api))
 
-    # Register frontend panel - import directly from the module (no hass.components)
-    from homeassistant.components.frontend import async_register_built_in_panel
+    # Remove panel if already registered (prevents ValueError on reload)
+    try:
+        async_remove_panel(hass, PANEL_URL)
+    except Exception:
+        pass
+
+    # Register frontend panel
     async_register_built_in_panel(
         hass,
         component_name="custom",
@@ -50,7 +56,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         require_admin=False,
     )
 
-    # Register service
     hass.services.async_register(
         DOMAIN,
         "generate_dashboard",
@@ -63,6 +68,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN].pop(entry.entry_id, None)
-    from homeassistant.components.frontend import async_remove_panel
-    async_remove_panel(hass, PANEL_URL)
+    try:
+        async_remove_panel(hass, PANEL_URL)
+    except Exception:
+        pass
     return True
